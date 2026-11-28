@@ -238,24 +238,74 @@ def run(out_dir, log=print):
         row["name"] = name
         rows.append(row)
         seg = out_dir / "segments" / f"{i:02d}_{name}.mp4"
-        if row.get("ok") and row.get("clip"):
-            label_rendition(row["clip"], name, i, len(names), seg)
-            log(f"  {name}: pass ({row.get('why', '')[:80]})")
-        else:
-            fail_card(name, row.get("why"), i, len(names), seg)
-            log(f"  {name}: fail ({_short(row.get('why'), 120)})")
-        parts.append(seg)
+        piece = _segment(row, i, len(names), seg, log)
+        if piece:
+            parts.append(piece)
         (out_dir / "results.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     summary = out_dir / "segments" / "99_summary.mp4"
-    summary_card(rows, summary)
-    parts.append(summary)
-    assemble(parts, dest)
-    (out_dir / "results.json").write_text(json.dumps({
-        "mp4": str(dest), "seconds": round(time.time() - t0, 1),
-        "passed": sum(1 for r in rows if r.get("ok")), "rows": rows,
-    }, indent=1), encoding="utf-8")
-    log(f"wrote {dest}")
-    return dest
+    piece = _safe_card("summary", "", len(names), len(names), summary, log, draw=lambda: summary_card(rows, summary))
+    if piece:
+        parts.append(piece)
+    stitch_error = ""
+    try:
+        if not parts:
+            raise RuntimeError("no segments to stitch")
+        assemble(parts, dest)
+    except Exception as e:
+        stitch_error = f"{type(e).__name__}: {e}"
+        log(f"ffmpeg stitch failed: {stitch_error}")
+        _safe_card("stitch", stitch_error, len(names), len(names), dest, log)
+    payload = {
+        "mp4": str(dest) if dest.exists() else "",
+        "card": str(dest.with_suffix(".png")) if dest.with_suffix(".png").exists() else "",
+        "seconds": round(time.time() - t0, 1),
+        "passed": sum(1 for r in rows if r.get("ok")),
+        "stitch_error": stitch_error,
+        "rows": rows,
+    }
+    (out_dir / "results.json").write_text(json.dumps(payload, indent=1), encoding="utf-8")
+    if stitch_error and not dest.exists() and not dest.with_suffix(".png").exists():
+        raise RuntimeError(stitch_error)
+    log(f"wrote {dest if dest.exists() else dest.with_suffix('.png')}")
+    return dest if dest.exists() else dest.with_suffix(".png")
+
+
+def _segment(row, index, total, seg, log):
+    """One rung's picture or its failure card. A ffmpeg crash still leaves the card."""
+    name = row.get("name") or "rung"
+    try:
+        if row.get("ok") and row.get("clip"):
+            label_rendition(row["clip"], name, index, total, seg)
+            log(f"  {name}: pass ({str(row.get('why', ''))[:80]})")
+        else:
+            fail_card(name, row.get("why"), index, total, seg)
+            log(f"  {name}: fail ({_short(row.get('why'), 120)})")
+        return seg if Path(seg).exists() else None
+    except Exception as e:
+        why = f"ffmpeg stitch failed: {type(e).__name__}: {e}"
+        row["ok"] = False
+        row["why"] = why
+        log(f"  {name}: {why}")
+        return _safe_card(name, why, index, total, seg, log)
+
+
+def _safe_card(name, why, index, total, out, log, draw=None):
+    """Write the failure card. If ffmpeg dies while encoding it, the PNG card is the output."""
+    out = Path(out)
+    try:
+        if draw:
+            draw()
+        else:
+            fail_card(name, why, index, total, out)
+    except Exception as e:
+        log(f"  {name}: failure-card encode failed ({type(e).__name__}: {e})")
+    png = out.with_suffix(".png")
+    if out.exists() and out.suffix == ".mp4":
+        return out
+    if png.exists():
+        log(f"  {name}: failure card {png}")
+        return png
+    return None
 
 
 def main(argv):
