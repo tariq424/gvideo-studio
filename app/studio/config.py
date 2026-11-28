@@ -1,5 +1,5 @@
 """Settings stored in <studio>/settings.json (local only)."""
-import json
+import json, os, re
 from pathlib import Path
 APP = Path(__file__).resolve().parent.parent
 ROOT = APP.parent
@@ -280,6 +280,21 @@ def _migrate():
 def migrate_secrets():
     """Safe local entry point for moving plaintext secrets into the OS vault."""
     return _migrate()
+
+def disk_path(raw):
+    """A Windows drive path is absolute. Never join it onto the process cwd.
+
+    On Windows, F:\\videos\\video_studio\\jobs stays that path. On any other OS the
+    drive letter is the first directory (/F/videos/video_studio/jobs), so the same
+    setting does not land inside the app folder.
+    """
+    text = str(raw or "").strip().strip('"')
+    m = re.match(r"^([A-Za-z]):[\\/](.*)$", text)
+    if not m or os.name == "nt":
+        return Path(text)
+    rest = m.group(2).replace("\\", "/").lstrip("/")
+    return Path("/") / m.group(1).upper() / rest
+
 
 def load():
     d = dict(DEFAULTS)

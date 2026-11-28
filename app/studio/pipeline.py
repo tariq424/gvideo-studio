@@ -166,7 +166,7 @@ class Studio:
         threading.Thread(target=self._slow_job_watcher, daemon=True).start()
         threading.Thread(target=self._worker, daemon=True).start()
 
-    def jobs_dir(self): d = Path(config.load()["jobs_dir"]); d.mkdir(parents=True, exist_ok=True); return d
+    def jobs_dir(self): d = config.disk_path(config.load()["jobs_dir"]); d.mkdir(parents=True, exist_ok=True); return d
     def job(self, jid): return Job(self.jobs_dir() / jid)
     def list(self):
         out = []
