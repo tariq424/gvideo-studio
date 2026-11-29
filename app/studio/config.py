@@ -172,7 +172,7 @@ DEFAULTS = {
     "storyboard_rung": False,         # Shorts rung 3 in storyboard mode (storyboard.py): beats with no stock / source clip that need 2+ pictures
     "storyboard_max_shots": 6,        # pictures per storyboarded beat (one per ~4 s of narration)
     "voice_by_subject": True,         # Kokoro narrator picked per job to suit the subject (tts.VOICE_MENU)
-    "ladder_v2": False,               # master switch for the v2 order (Shorts: short.do_fallback; explainers: render.do_stills / do_motion)
+    "ladder_v2": True,                # owner, 2026-11-29: ON everywhere. master switch for the v2 order (Shorts: short.do_fallback; explainers: render.do_stills / do_motion)
     "graphics_secs": 8,               # length of a rendered GRAPHICS clip (6-10 s)
     "studio3d_on": True,              # owner 2026-11-13: a real 3D model in a studio (Blender) ahead of the drawn graphics
     "studio3d_models_dir": r"F:\videos\models",   # the owner's model library (<name>/model.json) + download cache
