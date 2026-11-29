@@ -149,7 +149,7 @@ def test_headless_shell_first_installed_chrome_fallback(monkeypatch, tmp_path):
     monkeypatch.setattr(short, "_installed_chrome_candidates", lambda: [])
     flags = short.render_browser_args({}, lambda *_: None)
     assert flags[0] == f"--browser-executable={shell}"
-    assert "--chrome-mode=headless-shell" in flags and "--gl=swangle" in flags and "--timeout=120000" in flags
+    assert "--chrome-mode=headless-shell" in flags and not any(a.startswith("--gl=") for a in flags) and "--timeout=120000" in flags
     reason = short.chrome_failure_reason([
         "Bundling 6%",
         "reject(new Errors_1.TimeoutError(`Timed out after ${timeout} ms while trying to connect to the browser! Chrome logged the following: ${stdioString}`));",
@@ -167,7 +167,7 @@ def test_headless_shell_first_installed_chrome_fallback(monkeypatch, tmp_path):
     flags = short.chrome_browser_args({})
     assert flags == [f"--browser-executable={browser}", "--chrome-mode=chrome-for-testing"]
     pinned = short.pin_installed_chrome(["npx", "remotion", "render", "--gl=angle", "--browser-executable=/tmp/chrome-headless-shell"], {})
-    assert "--gl=swangle" in pinned and "--chrome-mode=chrome-for-testing" in pinned
+    assert "--gl=angle" in pinned and "--chrome-mode=chrome-for-testing" in pinned
     assert not any("chrome-headless-shell" in a for a in pinned)
     assert short._chrome_died(["Rendered 57/792"]) and not short._chrome_died(["Timed out after 25000 ms while trying to connect to the browser!"])
 

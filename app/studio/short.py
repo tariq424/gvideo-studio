@@ -1392,8 +1392,8 @@ def _npx():
     raise RuntimeError("Node.js (npx) not found. Run Install in Pinokio again.")
 
 def _gl(cfg):
-    """WebGL backend for Remotion (3D reconstructions): the GPU via ANGLE on Windows, software elsewhere."""
-    return cfg.get("remotion_gl") or ("angle" if os.name == "nt" else "swangle")
+    """ANGLE passed the Windows smoke render (20261128_185230); allow explicit backend selection."""
+    return cfg.get("remotion_gl") or "angle"
 
 def _ensure_remotion(log):
     rdir = config.ROOT / "remotion"
@@ -1477,43 +1477,20 @@ def _installed_chrome_candidates():
     return seen
 
 
-def patch_headless_shell_gl(root=None):
-    """The shell's swangle flags are still ANGLE, and this copy of Remotion gives Chrome 25s to open.
-    ANGLE exits before DevTools. Software GL (--disable-gpu) opens, so the connect wait is 120s."""
-    path = Path(root or config.ROOT) / "remotion" / "node_modules" / "@remotion" / "renderer" / "dist" / "open-browser.js"
-    if not path.is_file():
-        return False
-    text = path.read_text(encoding="utf-8")
-    changed = False
-    angle = "if (renderer === 'swangle') {\n        return ['--use-gl=angle', '--use-angle=swiftshader'];\n    }"
-    soft = "if (renderer === 'swangle') {\n        return ['--disable-gpu'];\n    }"
-    if angle in text:
-        text = text.replace(angle, soft, 1)
-        changed = True
-    if "timeout: 25000," in text:
-        text = text.replace("timeout: 25000,", "timeout: 120000,", 1)
-        changed = True
-    if changed:
-        path.write_text(text, encoding="utf-8")
-    return changed
-
-
 def _flags_for_browser(path):
-    """Pin the executable. Installed Chrome must use chrome-for-testing so Remotion passes --headless=new.
-    The default chrome mode (headless-shell) passes --headless=old; Chrome 128+ starts, paints a few frames, then exits.
-    The headless shell itself dies the other way: --gl=angle never prints DevTools, the process exits 1, and the
-    log keeps the BrowserRunner.js source line (G051: frame 57/792). Software GL lets that shell open.
-    Remotion already adds --no-sandbox itself."""
+    """Installed Chrome needs chrome-for-testing to use --headless=new.
+    Keep GL selection in _gl; browser selection must not force a software backend.
+    """
     flags = [f"--browser-executable={path}"]
     if "chrome-headless-shell" in Path(path).name.lower():
-        flags += ["--chrome-mode=headless-shell", "--gl=swangle", "--timeout=120000"]
+        flags += ["--chrome-mode=headless-shell", "--timeout=120000"]
     else:
         flags.append("--chrome-mode=chrome-for-testing")
     return flags
 
 
 def command_with_browser(cmd, browser_args):
-    """Browser flags replace a previous --gl / --timeout / executable pin so the shell's software GL is the one that runs."""
+    """Merge browser flags, replacing conflicting executable, mode, GL, and timeout arguments."""
     if not browser_args:
         return list(cmd)
     drop = ("--browser-executable=", "--chrome-mode=")
@@ -1612,15 +1589,11 @@ def chrome_browser_args(cfg):
 
 
 def pin_installed_chrome(cmd, cfg):
-    """Swap a failed headless-shell pin for the installed Chrome, with the GPU off unless remotion_gl is set.
-    --gl=swangle is the software GL path (the supported stand-in for --disable-gpu)."""
+    """Select installed Chrome with the configured backend, defaulting to ANGLE."""
     flags = chrome_browser_args(cfg)
     if not flags: return list(cmd)
-    cmd = [a for a in cmd if not a.startswith("--browser-executable=") and not a.startswith("--chrome-mode=")]
-    if not (cfg or {}).get("remotion_gl"):
-        cmd = ["--gl=swangle" if a.startswith("--gl=") else a for a in cmd]
-        if not any(a.startswith("--gl=") for a in cmd): cmd.append("--gl=swangle")
-    return cmd + flags
+    cmd = [a for a in cmd if not a.startswith(("--browser-executable=", "--chrome-mode=", "--gl="))]
+    return cmd + [f"--gl={_gl(cfg)}"] + flags
 
 
 def _chrome_died(tail):
@@ -1631,7 +1604,7 @@ def _chrome_died(tail):
 
 
 def render_browser_args(cfg, log=print):
-    """Installed Chrome on the GPU. The headless shell only stays up with the GPU off, and a full Short then takes hours."""
+    """Prefer installed Chrome, validated with ANGLE by smoke job 20261128_185230."""
     explicit = cfg.get("remotion_browser_executable")
     if explicit:
         path = Path(explicit)
@@ -1696,8 +1669,6 @@ def do_render(job, plan, cfg, meta, log, stop):
     cmd = [_npx(), "remotion", "render", "src/Root.tsx", "Teaser", str(tmp), f"--public-dir={job / 'short' / 'public'}",
            *flags, "--jpeg-quality=95", "--crf=16", "--log=info", f"--gl={_gl(cfg)}"]
     browser_args = render_browser_args(cfg, log)
-    if any("chrome-headless-shell" in a for a in browser_args):
-        patch_headless_shell_gl()
     cmd = command_with_browser(cmd, browser_args)
     log(f"  Render browser: {next((a.split('=', 1)[1] for a in browser_args if a.startswith('--browser-executable=')), 'Remotion default')}")
     log(f"Rendering the Short with Remotion ({total:.0f}s of video; concurrency {conc})...")

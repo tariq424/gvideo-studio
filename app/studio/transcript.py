@@ -65,6 +65,7 @@ def _whisper(url, outdir, log):
     try:
         return run(WhisperModel("large-v3-turbo", device="cuda", compute_type="float16"))
     except Exception as e:
+        # Windows PC verified 2026-11-28: cublas64_12.dll is missing; retain CPU int8 fallback.
         log(f"  GPU transcription unavailable ({str(e)[:80]}); using CPU (slower)")
         return run(WhisperModel("small.en", device="cpu", compute_type="int8"))
 
