@@ -36,6 +36,7 @@ def test_find_unreal_resolves_ue_58_editor(tmp_path, monkeypatch):
 def test_missing_editor_warns_and_does_not_fall_back_to_blender(tmp_path, monkeypatch, caplog):
     monkeypatch.delenv("UE_INSTALL_ROOTS", raising=False)
     monkeypatch.delenv("UNREAL_EDITOR_CMD", raising=False)
+    monkeypatch.setattr(unreal_mrq, "SEARCH_ROOTS", [])   # isolated from a real Unreal install on this machine
     from studio import blender_templates
     monkeypatch.setattr(blender_templates, "render_beat", lambda *a, **k: (_ for _ in ()).throw(AssertionError("blender fallback")))
     logs = []

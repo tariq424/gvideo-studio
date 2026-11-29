@@ -277,6 +277,9 @@ def max_uses(cfg, key="source_visual_max_uses", default=6):
 
 def make(cfg, job, workspace, sec, log):
     """-> full-frame video (or screenshot image) item {"type", "path", ...}, or None so the usual ladder continues."""
+    if sec.get("director") and not sec["director"].get("source_allowed"):
+        log(f"  {sec.get('id')}: source skipped by per-beat Director; full ladder remains available")
+        return None
     if not cfg.get("source_visuals", True):
         return None
     if own(job) and not cfg.get("_own_footage"): cfg = dict(cfg, _own_footage=True)

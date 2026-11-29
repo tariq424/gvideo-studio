@@ -57,7 +57,8 @@ def test_a_finished_job_goes_up_private_as_a_linked_pair(tmp_path, pub):
 def test_only_successful_new_videos_are_saved(tmp_path, pub):
     calls, records = pub
     assert ym.process({}, job(tmp_path, status="failed"), log=None) and not any(c[0].startswith("/publish") for c in calls)
-    assert ym.process({}, job(tmp_path / "b", long=False), log=None) and not any(c[0].startswith("/publish") for c in calls)
+    no_short_only = {"youtube_main_allow_short_only": False}   # a Short alone is saved by default since 2026-11-25
+    assert ym.process(no_short_only, job(tmp_path / "b", long=False), log=None) and not any(c[0].startswith("/publish") for c in calls)
     d = job(tmp_path / "c")
     records += [dict(channel="tariqhasnain", job=d.name, kind="long", video_id="LONGID", url="https://youtu.be/LONGID"),
                 dict(channel="tariqhasnain", job=d.name, kind="short", video_id="S1", url="x", related_video_id="LONGID")]

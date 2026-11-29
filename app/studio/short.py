@@ -281,8 +281,7 @@ def write_short(cfg, meta, transcript, secs, mode, long_title, log, stop, srcdir
                               people=(meta.get("description") or "")[:1200] or "(see notes)",
                               cta_rule=("\nNever mention, promise or point to a longer / full video, a full breakdown, a link below or "
                                         "'part two': the video never promises a link (the publisher adds the real one when it exists)."))
-        from . import source_visuals
-        prompt += source_visuals.prompt(srcdir)
+        # The writer supplies narration; the Director selects source evidence afterwards.
         if audience_key(cfg) == 'beginner':
             prompt += '\nBEGINNER PRIORITY: depth over breadth. Explain one core technical idea per beat instead of listing many features. Keep the technical names of the chosen idea, and explain what they mean immediately. Omit secondary features that would introduce more terms than you have room to explain.'
             if smoke:
@@ -424,6 +423,8 @@ def is_commentary(sec):
     even when it also has a `take` line — the old take-fallback wrongly classified every beat as commentary."""
     if sec.get("cta"):
         return False
+    if sec.get("director"):
+        return sec["director"]["role"] not in ("evidence", "reaction")
     vo = str(sec.get("vo") or "")
     purpose = str((sec.get("source_visual") or {}).get("purpose") or "")
     blob = f"{vo}\n{purpose}"
@@ -541,6 +542,9 @@ def do_fallback(job, plan, cfg, wg, log, stop, full=False, dbg=None):
     Also writes short/fallback/chains.json (every beat's decision chain: stock found, what was tried and why it failed, what is used)
     for the debugger and the trace. dbg (debug.Debugger): safe points for 'Pause now'; with breakpoints on, beats run one at a time
     and each is checked after its visuals are decided (normal runs keep the batched GPU order)."""
+    if plan.get("director_version") or cfg.get("own_source"):
+        from . import director
+        return director.short_fallback(job, plan, cfg, wg, log, stop, dbg=dbg)
     from . import flow as _flow, imagegen as _imagegen; _flow.reset(); _imagegen.reset()   # job-wide skips start clear for every run
     from . import depth, coherence, photos, ladder, cloudgen, illustrate, physics
     v2 = bool(cfg.get("ladder_v2"))   # visual ladder v2 (graphics / physics / CapCut); off = the ladder below, unchanged
@@ -733,6 +737,10 @@ def do_fallback(job, plan, cfg, wg, log, stop, full=False, dbg=None):
         if v2 and not stop_after_unreal and cfg.get("blender_on", True) and len(items) < n:   # rung 3b: Blender scene for a subject-locked beat (complete scenes only)
             from . import mediaroutes
             clip = _safe(log, "blender", lambda: mediaroutes.blender_rung(cfg, sd, s, f"{s['id']}_blender", log, aspect="9:16"))
+            if not clip and cfg.get("stage_on", True):   # owner, 2026-11-28: a STAGE scene made for this beat, not a static template
+                from . import stage_rung
+                clip = stage_rung.render(cfg, s.get("prompt") or s.get("vo") or "", s.get("vo") or "", sd / "blender" / (s["id"] + "_stage.mp4"),
+                                         1080, 1920, max(3.0, float(s.get("secs") or s.get("dur") or 4.0)), log, s.get("id", "beat"), sd)
             if not clip:
                 from . import blender_templates as _bt
                 _tspec = {"template": "T_DataWall", "title": (s.get("vo") or "")[:40], "subtitle": s.get("id", ""), "width": 540, "height": 960, "fps": 24, "duration_s": 2.5}

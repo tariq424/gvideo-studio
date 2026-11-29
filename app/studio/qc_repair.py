@@ -376,7 +376,13 @@ def _rung_blender(ctx):
     if not ctx["vo"]: return None, None, "no narration for the span"
     from . import mediaroutes
     clip = mediaroutes.blender_rung(ctx["cfg"], _space(ctx, "blender"), _sec(ctx), f"{ctx['key']}_blender", ctx["log"], aspect=_aspect(ctx))
-    return _checked(ctx, clip, "Blender scene") if clip else (None, None, "no complete Blender scene")
+    if not clip and ctx["cfg"].get("stage_on", True):   # owner, 2026-11-29: a STAGE scene made for this span (fill-in template)
+        from . import stage_rung
+        sd = _space(ctx, "blender")
+        clip = stage_rung.render(ctx["cfg"], ctx["vo"], ctx["vo"], sd / f"{ctx['key']}_stage.mp4", ctx["W"], ctx["H"],
+                                 max(3.0, float(ctx["need"] or 3.0)), ctx["log"], ctx["key"], sd)
+        if clip: return _checked(ctx, clip, "STAGE scene")
+    return _checked(ctx, clip, "Blender scene") if clip else (None, None, "no complete Blender scene or STAGE scene")
 
 
 def _rung_video(ctx):

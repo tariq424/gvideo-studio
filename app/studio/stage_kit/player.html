@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pop-Up Player</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;0,9..144,800;0,9..144,900;1,9..144,400&family=Inter:wght@400;500;600;700;800&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0908; color: #eee; font: 13px system-ui, sans-serif; }
+  #wrap { position: absolute; inset: 0 0 44px 0; display: flex; align-items: center; justify-content: center; }
+  canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; display: flex; gap: 10px; align-items: center; padding: 0 14px; background: #161210; }
+  #bar button { background: #2a221d; color: #eee; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  #scrub { flex: 1; }
+  #time { font-variant-numeric: tabular-nums; min-width: 90px; text-align: right; }
+  body.headless #bar { display: none; } body.headless #wrap { inset: 0; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1920" height="1080"></canvas></div>
+<div id="bar">
+  <button id="play">Play</button>
+  <input id="scrub" type="range" min="0" max="1000" value="0">
+  <span id="time">0.00</span>
+  <button id="snd">Sound on</button>
+</div>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+window.THREE = THREE;
+const load = (src) => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('load ' + src)); document.head.appendChild(s); });
+const qs = new URLSearchParams(location.search);
+const name = qs.get('style') || 'paper-popup';
+if (qs.has('headless')) document.body.classList.add('headless');
+await load('lib/stage.js'); await load('lib/sound.js'); await load(`styles/${name}.js`);
+const style = window.STYLES[name];
+const canvas = document.getElementById('c');
+const S = await window.K.run(canvas, style, { samples: style.samples });
+const D = style.duration;
+window.DURATION = D; window.FPS = style.fps || 30; window.GPU = S.gpu;
+window.seek = (t) => S.seek(t, 3);
+
+// headless hooks used by tools/render.mjs
+window.renderFrame = async (t, n, type = 'image/jpeg', q = 0.95) => { S.render(t, n ?? style.samples); return canvas.toDataURL(type, q); };
+window.renderAudio = async (sr = 48000) => {
+  const ab = await window.SOUND.renderOffline((k) => style.sound && style.sound(k), D, sr, { voiceover: false });
+  const b = new Uint8Array(ab); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
+// live player
+let playing = false, t = 0, last = 0, soundOn = true, stopSound = null;
+const ui = { play: document.getElementById('play'), scrub: document.getElementById('scrub'), time: document.getElementById('time'), snd: document.getElementById('snd') };
+const show = () => { ui.time.textContent = `${t.toFixed(2)} / ${D.toFixed(1)}`; ui.scrub.value = Math.round((t / D) * 1000); };
+const quiet = () => { if (stopSound) { stopSound(); stopSound = null; } };
+const startSound = () => { quiet(); if (soundOn && playing && style.sound) stopSound = window.SOUND.live((k) => style.sound(k), t, { voiceover: false }); };
+function frame(now) {
+  if (playing) {
+    t += (now - last) / 1000;
+    if (t >= D) { t = 0; startSound(); }
+  }
+  last = now; S.seek(t, 3); show();
+  requestAnimationFrame(frame);
+}
+ui.play.onclick = () => { playing = !playing; ui.play.textContent = playing ? 'Pause' : 'Play'; playing ? startSound() : quiet(); };
+ui.scrub.oninput = () => { t = (ui.scrub.value / 1000) * D; quiet(); if (playing) startSound(); };
+ui.snd.onclick = () => { soundOn = !soundOn; ui.snd.textContent = soundOn ? 'Sound on' : 'Sound off'; soundOn ? startSound() : quiet(); };
+if (!qs.has('headless')) requestAnimationFrame((n) => { last = n; frame(n); });
+window.READY = true;
+</script>
+</body>
+</html>

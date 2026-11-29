@@ -17,7 +17,8 @@ class FakeLLM:
 
 def test_learn_merge_apply_remove(monkeypatch):
     cfg = {"jobs_dir": str(Path(tempfile.mkdtemp()) / "jobs"), "audience": "common"}
-    assert style.text(cfg) == "" and writer.audience_line(cfg) == writer.AUDIENCE["common"]   # no rules: prompts unchanged
+    line = writer.audience_line(cfg)   # no rules: prompts unchanged (plus the never-say-the-owner's-name rule, 2026-11-20)
+    assert style.text(cfg) == "" and line.startswith(writer.AUDIENCE["common"]) and "Never say the name" in line
     monkeypatch.setattr("studio.llm.LLM", FakeLLM)
     FakeLLM.replies = [{"rules": [{"area": "humor", "rule": "One dry joke per beat, never puns.", "replaces": []}]}]
     r = style.learn(cfg, "the puns were awful", "Short 'Nvidia earnings'", "J1", lambda m: None)

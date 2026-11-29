@@ -377,6 +377,7 @@ def _do_motion_inner(job, plan, cfg, wg, log, stop):
     d = job / "motion"; d.mkdir(exist_ok=True); seed = 3000
     for s in plan["sections"]:
         for v in s["visuals"]:
+            if v.get("director_rung"): continue
             if v["type"] != "motion" or v.get("stock") or v.get("g") or v.get("v2"): continue   # g / v2: drawn live or decided in B-roll
             seed += 1; out = d / f"{v['id']}.mp4"
             if media.ok(out): continue
@@ -407,7 +408,7 @@ def _do_motion_inner(job, plan, cfg, wg, log, stop):
 
 def do_stills(job, plan, cfg, wg, log, stop):
     d = job / "stills"; d.mkdir(exist_ok=True); seed = 1000; n = 0
-    todo = [(v, vo_slice(plan, s, v) if cfg.get("ladder_v2") else s.get("vo", "")) for s in plan["sections"] for v in s["visuals"] if v["type"] == "still" and not v.get("stock")]
+    todo = [(v, vo_slice(plan, s, v) if cfg.get("ladder_v2") else s.get("vo", "")) for s in plan["sections"] for v in s["visuals"] if v["type"] == "still" and not v.get("stock") and not v.get("director_rung")]
     sec_of = {v["id"]: s for s in plan["sections"] for v in s["visuals"]}
     snap_cache = {}
     def section_snapshot(sec):

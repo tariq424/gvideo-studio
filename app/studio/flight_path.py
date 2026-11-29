@@ -53,3 +53,24 @@ def for_narration(text: str):
     if flight and descent:
         return fz1073_descent()
     return None
+
+
+
+def fz1073_profile():
+    """The published descent as a STAGE descent-profile chart (stage_kit/templates/profile-beat.js): the Flightradar24
+    altitude readings in order, the readings the press named, and the one span whose time was published (33,225 ft to
+    18,925 ft is the "14,300 ft in 37 seconds" Hindustan Times / NDTV reported). Data only: nothing is estimated."""
+    pts = [{"alt": p["alt_ft"]} for p in fz1073_descent()]
+    pts[0]["label"] = "DIVE BEGAN"
+    low = min(range(1, 5), key=lambda i: pts[i]["alt"])   # the bottom of the dive, before it climbed again
+    pts[low]["label"] = "LOWEST IN DIVE"
+    pts[-1]["label"] = "LANDED TABUK"
+    return {"kicker": "FLYDUBAI FZ1073", "title": "The dive, reading by reading",
+            "source": "Flightradar24 data via Hindustan Times", "points": pts,
+            "spans": [{"from": 1, "to": 2, "label": f"-{pts[1]['alt'] - pts[2]['alt']:,} FT IN 37 S"}],
+            "ymax": 36000, "unit": "ft"}
+
+
+def profile_for(text: str):
+    """A descent-profile chart for this narration from public data, or None."""
+    return fz1073_profile() if for_narration(text) else None

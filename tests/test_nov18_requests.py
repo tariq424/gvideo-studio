@@ -64,8 +64,9 @@ def test_a_short_beat_gets_its_commentary_just_before_its_joke(monkeypatch):
                                          "joke": "Guess the abacus wins again."},
                                         {"id": "b1", "vo": "No joke in this one yet."}]}
     writer.short_commentary({}, plan, lambda *_: None, budget=500)
-    assert plan["sections"][0]["vo"] == "Kaku says silicon is dying. Fun fact goes here, and it matters. Guess the abacus wins again."
-    assert plan["sections"][1]["vo"].endswith("Fun fact goes here, and it matters.")
+    # owner, 2026-11-28: the comment, then the beat, then the joke
+    assert plan["sections"][0]["vo"] == "Fun fact goes here, and it matters. Kaku says silicon is dying. Guess the abacus wins again."
+    assert plan["sections"][1]["vo"] == "Fun fact goes here, and it matters. No joke in this one yet."
     plan["sections"][1]["commentary"] = "x"
     tight = {"title": "T", "sections": [{"id": "b0", "vo": "word " * 100}]}
     writer.short_commentary({}, tight, lambda *_: None, budget=110)                       # would pass 3:00: skipped

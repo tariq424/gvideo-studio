@@ -74,8 +74,8 @@ class ExplainerPunchUp(unittest.TestCase):
         for s in plan["sections"]:
             self.assertIn("Our take:", s["vo"])
             self.assertTrue(s["vo"].endswith("removed entirely."))
-        self.assertEqual(len(plan["sections"][1]["jokes"]), 2)   # a long section gets a second joke
-        self.assertTrue(any("2 of 2 sections got our take, 3 jokes" in l for l in logs))
+        self.assertEqual(len(plan["sections"][1]["jokes"]), 1)   # owner, 2026-11-28: the joke comes after the beat, once
+        self.assertTrue(any("2 of 2 sections got our take, 2 jokes" in l for l in logs))
 
     def test_a_failing_model_never_blocks(self):
         plan = {"sections": [{"id": "s0", "vo": "One. Two."}]}

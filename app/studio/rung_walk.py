@@ -141,7 +141,7 @@ def climb(slot_id, prompt, section_vo, attempt, log, stop=None, names=None):
         try:
             status, why, payload = attempt(name)
         except Exception as e:
-            if str(e) == "cancelled":
+            if str(e) == "cancelled" or type(e).__name__ == "Paused":
                 raise
             status, why, payload = "failed", f"{type(e).__name__}: {str(e)[:120]}", None
         if status not in ("failed", "skipped", "fired"):
@@ -187,7 +187,7 @@ def _repair_ctx(ctx):
     return {
         "cfg": ctx.get("cfg") or {}, "log": ctx.get("log") or (lambda _m: None),
         "vo": ctx.get("prompt") or "", "job": ctx.get("job") or work, "work": work,
-        "mp4": work / "none.mp4", "vert": False, "W": 1920, "H": 1080,
+        "mp4": work / "none.mp4", "vert": ctx.get("height", 1080) > ctx.get("width", 1920), "W": ctx.get("width", 1920), "H": ctx.get("height", 1080),
         "a": 0.0, "b": 6.0, "need": 6.0, "key": str(ctx.get("slot_id") or "slot"),
         "images": ctx.setdefault("images", []),
     }
@@ -271,6 +271,8 @@ def _qc_handler(name, ctx):
 def _switched_off(name, cfg):
     """(skipped, reason) when this rung's switch is off. None when it should be called."""
     flags = {
+        "chatgpt_chain": ("chatgpt_chain_on", True, "ChatGPT chain is off"),
+        "cloud": ("cloud_on", True, "cloud generation is off"),
         "meta_chain": ("meta_chain_on", True, "Meta image chain is not on"),
         "ai_image": ("imagegen_on", True, "image generation is off"),
         "blender": ("blender_on", True, "blender is off"),
@@ -298,7 +300,7 @@ def production_attempt(name, ctx):
     if name == "unreal":
         if not cfg.get("unreal_on", True):
             return "skipped", "unreal is off", None
-        if not is_flight_path(prompt, section):
+        if not ctx.get("director") and not is_flight_path(prompt, section):
             return "skipped", "not a route or flight-path beat", None
         fn = ctx.get("render_unreal")
         if not fn:
@@ -306,7 +308,9 @@ def production_attempt(name, ctx):
         clip, why = fn(ctx)
         if not clip:
             return "failed", why or "Unreal MRQ produced nothing", None
-        payload = {"template": "T_DataWall", "how": why or "T_DataWall", "clip": str(clip)}
+        if not Path(clip).is_file():
+            return "failed", "Unreal output missing", None
+        payload = {"template": "T_DataWall", "how": why or "T_DataWall", "clip": str(clip), "subject_ok": bool(ctx.get("director"))}
         ok, reason = picture_matches(prompt, payload)
         if not ok:
             return "failed", reason, payload

@@ -14,7 +14,8 @@ def spec(body=None, js='tl.from("#a", {y: 40, duration: 0.5}, 0);', css=""):
 
 def test_rung_sits_after_motion_and_before_the_card():
     names = [n for n, _ in qc_repair.RUNGS]
-    assert names.index("motion") < names.index("hyperframes") == names.index("card") - 1
+    assert names.index("motion") < names.index("hyperframes") < names.index("card")
+    assert names[names.index("hyperframes") + 1:names.index("card")] == ["threejs"]   # the three.js rung, then the card
 
 
 def test_page_wraps_the_model_output_in_the_fixed_scaffold():

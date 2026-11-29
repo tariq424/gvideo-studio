@@ -425,9 +425,7 @@ def write_plan(cfg, meta, transcript, minutes, log, stop=None, workdir=None):
             sec_prompt = SECTION.format(k=k, n=len(secs), title=title, channel=channel, outline=outline_str,
                     stitle=s["title"], role=role, points="\n".join("- " + p for p in s["points"]), words=s["words"],
                     nvis=nvis, motion_rule=mrule, audience=audience_line(cfg))
-            from . import source_visuals
-            if workdir:
-                sec_prompt += source_visuals.prompt(workdir)
+            # Source timestamps and visual rungs are selected by the Director after writing.
             try: j = llm.trace(f"section {k}").chat_json(SYSTEM, sec_prompt, max_tokens=4000, check=chk2)
             except RuntimeError:
                 if tries:

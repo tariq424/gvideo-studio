@@ -1,0 +1,5 @@
+scenes/*/frames/
+scenes/*/preview/
+scenes/*/*.blend
+scenes/*/*.blend1
+scenes/*/*.mp4

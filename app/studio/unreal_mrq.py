@@ -316,7 +316,7 @@ def render_beat(spec: dict[str, Any], out_mp4: Path, cfg: Optional[dict[str, Any
         return got == (width, height)
 
     def once(note: Callable[[str], None]):
-        if not announced["done"]:
+        if not announced["done"] and find_unreal(cfg):   # the rung fires only when an editor is there to run it
             note(f"RUNG_FIRED unreal_mrq template={spec['template']}")
             print("RUNG_FIRED unreal_mrq", flush=True)
             announced["done"] = True
@@ -354,7 +354,7 @@ def smoke(cfg: Optional[dict[str, Any]] = None, log: Optional[Callable[[str], No
     spec = {"template": "T_DataWall", "title": "G052 smoke", "subtitle": "unreal_mrq",
             "width": 320, "height": 180, "fps": 24, "duration_s": 0.5, "aa_samples": 1, "job_name": "g052_smoke"}
     render_beat(spec, dest, cfg=cfg, log=emit, timeout_s=timeout_s)
-    if any(line.strip() == "RUNG_FIRED unreal_mrq" for line in lines):
+    if any(line.strip().startswith("RUNG_FIRED unreal_mrq") for line in lines):
         return "unreal_mrq"
     if any("find_unreal() returned None" in line for line in lines):
         return "missing"

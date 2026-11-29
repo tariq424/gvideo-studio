@@ -10,7 +10,7 @@ from studio import graphics, qc_repair  # noqa: E402
 def test_motion_is_the_last_resort_before_the_card():
     """owner, 2026-11-12: "This should be the last resort before card" - after every picture rung, never ahead of one."""
     order = [r[0] for r in qc_repair.RUNGS]
-    assert order.index("motion") == order.index("hyperframes") - 1 == order.index("card") - 2   # owner, 2026-11-18: HyperFrames between
+    assert order.index("motion") == order.index("hyperframes") - 1 == order.index("card") - 3   # threejs sits before the card   # owner, 2026-11-18: HyperFrames between
     assert all(order.index(r) < order.index("motion") for r in ("stock", "ai_image", "chatgpt_chain", "static_image"))
     import inspect
     from studio import interview
